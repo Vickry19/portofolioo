@@ -7,49 +7,67 @@ import { createClient } from '@/lib/supabase/browser-client';
 export default function AdminLoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [loading, setLoading] = useState(false);
+  const [loadingMethod, setLoadingMethod] = useState<'google' | 'email' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
 
   const handleGoogleLogin = async () => {
-    const supabase = createClient();
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: {
-        redirectTo: window.location.origin + '/admin',
-      },
-    });
-    if (error) setError(error.message);
+    setLoadingMethod('google');
+    setError(null);
+
+    try {
+      const supabase = createClient();
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: window.location.origin + '/admin',
+        },
+      });
+      if (error) setError(error.message);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Unable to start Google sign-in.');
+    } finally {
+      setLoadingMethod(null);
+    }
   };
 
   const handleEmailLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLoading(true);
+    setLoadingMethod('email');
     setError(null);
 
-    const supabase = createClient();
-    const { error } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    });
+    try {
+      const supabase = createClient();
+      const { error } = await supabase.auth.signInWithPassword({
+        email,
+        password,
+      });
 
-    if (error) {
-      setError(error.message);
-    } else {
-      router.push('/admin');
+      if (error) {
+        setError(error.message);
+      } else {
+        router.replace('/admin');
+      }
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Unable to sign in. Please try again.');
+    } finally {
+      setLoadingMethod(null);
     }
-    setLoading(false);
   };
 
   return (
-    <div className="min-h-screen bg-[#0f0f13] text-[#ededed] flex items-center justify-center px-6">
-      <div className="max-w-md w-full glass-panel p-8">
-        <h2 className="text-3xl font-bold mb-6 text-center">Admin Login</h2>
-        
+    <div className="flex min-h-screen items-center justify-center bg-[#0f0f13] px-6 py-10">
+      <div className="glass-panel w-full max-w-md p-8 text-slate-900">
+        <h2 className="mb-2 text-center text-3xl font-bold text-slate-900">Admin Login</h2>
+        <p className="mb-6 text-center text-sm text-slate-600">
+          Sign in with your Supabase admin account.
+        </p>
+
         <button
+          type="button"
           onClick={handleGoogleLogin}
-          disabled={loading}
-          className="w-full flex items-center justify-center gap-2 bg-white text-black py-3 rounded-lg hover:bg-gray-100 transition-colors mb-6"
+          disabled={loadingMethod !== null}
+          className="mb-6 flex w-full items-center justify-center gap-2 rounded-lg bg-white py-3 text-slate-900 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 disabled:cursor-not-allowed disabled:opacity-60"
         >
           <svg className="w-5 h-5" viewBox="0 0 24 24">
             <path
@@ -69,52 +87,62 @@ export default function AdminLoginPage() {
               d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
             />
           </svg>
-          Continue with Google
+          {loadingMethod === 'google' ? 'Connecting to Google...' : 'Continue with Google'}
         </button>
 
         <div className="relative">
           <div className="absolute inset-0 flex items-center">
-            <div className="w-full border-t border-[#2a2a2a]"></div>
+            <div className="w-full border-t border-slate-300"></div>
           </div>
           <div className="relative flex justify-center text-sm">
-            <span className="bg-[#0f0f13] px-2 text-[#b0b0b0]">Or continue with email</span>
+            <span className="bg-white px-2 text-slate-500">Or continue with email</span>
           </div>
         </div>
 
         <form onSubmit={handleEmailLogin} className="space-y-4 mt-6">
           {error && (
-            <div className="p-3 rounded-lg bg-red-500/10 text-red-500 text-sm">
+            <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
               {error}
             </div>
           )}
           <div>
-            <label className="block text-sm font-medium mb-2">Email</label>
+            <label htmlFor="admin-email" className="mb-2 block text-sm font-medium text-slate-700">
+              Email
+            </label>
             <input
+              id="admin-email"
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full p-3 rounded-lg glass-panel focus:ring-2 focus:ring-[#a78bfa] outline-none"
+              autoComplete="username"
+              disabled={loadingMethod !== null}
+              className="w-full rounded-lg border border-slate-300 bg-white px-4 py-3 text-slate-900 placeholder:text-slate-400 outline-none transition focus:border-violet-500 focus:ring-2 focus:ring-violet-500/30 disabled:bg-slate-100"
               placeholder="admin@example.com"
               required
             />
           </div>
           <div>
-            <label className="block text-sm font-medium mb-2">Password</label>
+            <label htmlFor="admin-password" className="mb-2 block text-sm font-medium text-slate-700">
+              Password
+            </label>
             <input
+              id="admin-password"
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full p-3 rounded-lg glass-panel focus:ring-2 focus:ring-[#a78bfa] outline-none"
-              placeholder="••••••••"
+              autoComplete="current-password"
+              disabled={loadingMethod !== null}
+              className="w-full rounded-lg border border-slate-300 bg-white px-4 py-3 text-slate-900 placeholder:text-slate-400 outline-none transition focus:border-violet-500 focus:ring-2 focus:ring-violet-500/30 disabled:bg-slate-100"
+              placeholder="Enter your password"
               required
             />
           </div>
           <button
             type="submit"
-            disabled={loading}
-            className="w-full bg-gradient-to-r from-[#a78bfa] to-[#3b82f6] py-3 rounded-lg hover:from-[#8b5cf6] hover:to-[#2563eb] transition-all disabled:opacity-50"
+            disabled={loadingMethod !== null}
+            className="w-full rounded-lg bg-gradient-to-r from-violet-700 to-blue-700 py-3 font-semibold text-white transition-all hover:from-violet-800 hover:to-blue-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {loading ? 'Signing in...' : 'Sign In'}
+            {loadingMethod === 'email' ? 'Signing in...' : 'Sign In'}
           </button>
         </form>
       </div>

@@ -39,8 +39,9 @@ git push -u origin main
 ```
 NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
-SUPABASE_SERVICE_KEY=your-service-key
 ```
+
+CMS menggunakan public anon key bersama Row Level Security. Jangan menambahkan atau mengekspos `service_role` key untuk fitur ini.
 
 5. Klik "Deploy"
 
@@ -51,7 +52,6 @@ SUPABASE_SERVICE_KEY=your-service-key
 3. Copy:
    - Project URL → `NEXT_PUBLIC_SUPABASE_URL`
    - anon public key → `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-   - service_role key → `SUPABASE_SERVICE_KEY`
 
 ## Selesai!
 
@@ -65,7 +65,8 @@ Sebelum menggunakan dashboard:
 
 1. Buka Supabase Dashboard → SQL Editor, lalu jalankan isi file `supabase/migrations/20261217000000_portfolio_content.sql`.
 2. Pastikan akun Supabase Auth dengan email `vickrykamaluddin2119@gmail.com` sudah tersedia. Hanya akun ini yang diizinkan mengubah konten.
-3. Login melalui `https://vickry-portfolio.vercel.app/admin/login`.
-4. Kelola profil, pengalaman, pendidikan, pencapaian, skills, proyek, dan CV di `/admin`; kelola sertifikat di `/admin/certificates`.
+3. Untuk login email dan password, pastikan provider Email aktif di Supabase Auth dan akun admin sudah dikonfirmasi.
+4. Login melalui `https://vickry-portfolio.vercel.app/admin/login`. Tombol Google memerlukan provider Google dan URL redirect Supabase dikonfigurasi terlebih dahulu; gunakan login email jika belum mengaturnya.
+5. Kelola profil, pengalaman, pendidikan, pencapaian, skills, proyek, dan CV di `/admin`; kelola sertifikat di `/admin/certificates`.
 
 Perubahan yang disimpan langsung tampil di website. Migration mengisi data awal dari homepage saat ini dan tidak menimpa konten yang sudah tersimpan.
