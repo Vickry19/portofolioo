@@ -36,7 +36,7 @@ export default function AdminLoginPage() {
     if (error) {
       setError(error.message);
     } else {
-      router.push('/admin/dashboard');
+      router.push('/admin');
     }
     setLoading(false);
   };

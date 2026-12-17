@@ -61,6 +61,15 @@ export const createProfileSchema = {
   ],
 };
 
+export const createPortfolioContentSchema = {
+  name: 'portfolio_content',
+  columns: [
+    { name: 'id', type: 'text', isPrimary: true, isNullable: false, defaultValue: 'main' },
+    { name: 'content', type: 'jsonb', isNullable: false },
+    { name: 'updated_at', type: 'timestamp', isNullable: false, defaultValue: 'now()' },
+  ],
+};
+
 export const createCertificateSchema = {
   name: 'certificates',
   columns: [
@@ -68,14 +77,16 @@ export const createCertificateSchema = {
     { name: 'title', type: 'text', isNullable: false },
     { name: 'description', type: 'text', isNullable: true },
     { name: 'issuing_organization', type: 'text', isNullable: false },
-    { name: 'issue_date', type: 'date', isNullable: false },
+    { name: 'issue_date', type: 'date', isNullable: true },
     { name: 'expiry_date', type: 'date', isNullable: true },
     { name: 'credential_id', type: 'text', isNullable: true },
     { name: 'credential_url', type: 'text', isNullable: true },
-    { name: 'file_url', type: 'text', isNullable: false },
+    { name: 'file_url', type: 'text', isNullable: true },
     { name: 'thumbnail_url', type: 'text', isNullable: true },
     { name: 'is_verified', type: 'boolean', isNullable: false, defaultValue: false },
     { name: 'order', type: 'integer', isNullable: false, defaultValue: 0 },
+    { name: 'category', type: 'text', isNullable: true },
+    { name: 'level', type: 'text', isNullable: true },
     { name: 'created_at', type: 'timestamp', isNullable: false, defaultValue: 'now()' },
   ],
 };

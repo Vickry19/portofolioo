@@ -1,480 +1,510 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import {
+  AlertCircle,
+  ArrowDown,
+  ArrowUp,
+  Calendar,
+  CheckCircle,
+  FileText,
+  GraduationCap,
+  Pencil,
+  Plus,
+  Search,
+  Trash2,
+  Upload,
+  X,
+} from 'lucide-react';
 import { createClient } from '@/lib/supabase/browser-client';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Upload, FileText, Download, Trash2, Plus, Search, X, GraduationCap, Calendar, CheckCircle, AlertCircle, Copy } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { isCertificateRecord, type CertificateRecord } from '@/lib/portfolio-content';
 
-interface Certificate {
-  id: string;
+interface CertificateForm {
   title: string;
-  description?: string;
+  description: string;
   issuing_organization: string;
   issue_date: string;
-  expiry_date?: string;
-  credential_id?: string;
-  credential_url?: string;
+  expiry_date: string;
+  credential_id: string;
+  credential_url: string;
   file_url: string;
-  thumbnail_url?: string;
+  category: string;
+  level: string;
   is_verified: boolean;
-  order: number;
-  created_at: string;
+}
+
+const emptyForm = (): CertificateForm => ({
+  title: '',
+  description: '',
+  issuing_organization: '',
+  issue_date: '',
+  expiry_date: '',
+  credential_id: '',
+  credential_url: '',
+  file_url: '',
+  category: '',
+  level: '',
+  is_verified: false,
+});
+
+function formatDate(dateString: string | null) {
+  if (!dateString) return 'Tanggal tidak dicantumkan';
+  return new Date(`${dateString}T12:00:00`).toLocaleDateString('id-ID', {
+    month: 'long',
+    year: 'numeric',
+  });
+}
+
+function errorText(error: unknown) {
+  return error instanceof Error ? error.message : 'Terjadi kesalahan. Silakan coba lagi.';
+}
+
+async function fetchCertificates() {
+  const supabase = createClient();
+  const { data, error } = await supabase
+    .from('certificates')
+    .select('*')
+    .order('order', { ascending: true })
+    .order('created_at', { ascending: false });
+
+  if (error) throw error;
+  const records = data ?? [];
+  if (!records.every(isCertificateRecord)) {
+    throw new Error('Data sertifikat tidak sesuai skema. Jalankan SQL migration terbaru.');
+  }
+  return records;
 }
 
 export default function CertificatesPage() {
-  const [certificates, setCertificates] = useState<Certificate[]>([]);
+  const [certificates, setCertificates] = useState<CertificateRecord[]>([]);
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [uploadingFile, setUploadingFile] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [uploading, setUploading] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
-
-  const [formData, setFormData] = useState({
-    title: 'Curriculum Vitae - Vickry Kamaluddin',
-    description: 'Professional CV with education, skills, and experience',
-    issuing_organization: 'Self',
-    issue_date: new Date().toISOString().split('T')[0],
-    expiry_date: '',
-    credential_id: '',
-    credential_url: '',
-    file_url: '/cv.pdf',
-  });
-
-  const [copied, setCopied] = useState(false);
+  const [form, setForm] = useState<CertificateForm>(emptyForm);
+  const [message, setMessage] = useState<{ type: 'error' | 'success'; text: string } | null>(null);
 
   useEffect(() => {
-    fetchCertificates();
+    let active = true;
+    fetchCertificates()
+      .then((records) => {
+        if (active) setCertificates(records);
+      })
+      .catch((error: unknown) => {
+        console.error('Gagal memuat sertifikat:', error);
+        if (active) setMessage({ type: 'error', text: errorText(error) });
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
-  const fetchCertificates = async () => {
-    const supabase = createClient();
-    const { data, error } = await supabase
-      .from('certificates')
-      .select('*')
-      .order('order', { ascending: true })
-      .order('created_at', { ascending: false });
-
-    if (error) {
-      console.error('Error fetching certificates:', error);
-    } else {
-      setCertificates(data || []);
+  const reloadCertificates = async () => {
+    try {
+      setCertificates(await fetchCertificates());
+    } catch (error) {
+      console.error('Gagal memuat ulang sertifikat:', error);
+      setMessage({ type: 'error', text: errorText(error) });
     }
-    setLoading(false);
   };
 
-  const copyToClipboard = () => {
-    navigator.clipboard.writeText('C:\\Users\\vickry19\\Documents\\portfolio-app\\public\\cv.pdf');
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  const updateForm = <K extends keyof CertificateForm>(key: K, value: CertificateForm[K]) => {
+    setForm((current) => ({ ...current, [key]: value }));
   };
 
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+  const openNewCertificate = () => {
+    setEditingId(null);
+    setForm(emptyForm());
+    setMessage(null);
+    setIsModalOpen(true);
+  };
+
+  const openEditCertificate = (certificate: CertificateRecord) => {
+    setEditingId(certificate.id);
+    setForm({
+      title: certificate.title,
+      description: certificate.description ?? '',
+      issuing_organization: certificate.issuing_organization,
+      issue_date: certificate.issue_date ?? '',
+      expiry_date: certificate.expiry_date ?? '',
+      credential_id: certificate.credential_id ?? '',
+      credential_url: certificate.credential_url ?? '',
+      file_url: certificate.file_url ?? '',
+      category: certificate.category ?? '',
+      level: certificate.level ?? '',
+      is_verified: certificate.is_verified,
+    });
+    setMessage(null);
+    setIsModalOpen(true);
+  };
+
+  const uploadFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
     if (!file) return;
 
-    setUploading(true);
-
-    try {
-      const supabase = createClient();
-      const fileExt = file.name.split('.').pop();
-      const fileName = `${Date.now()}-${Math.random().toString(36).substring(7)}.${fileExt}`;
-      const filePath = `certificates/${fileName}`;
-
-      const { data: uploadData, error: uploadError } = await supabase.storage
-        .from('public')
-        .upload(filePath, file);
-
-      if (uploadError) throw uploadError;
-
-      const { data: { publicUrl } } = supabase.storage
-        .from('public')
-        .getPublicUrl(filePath);
-
-      setFormData({ ...formData, file_url: publicUrl });
-
-      if (formData.title && formData.issuing_organization && formData.issue_date) {
-        await saveCertificate();
-      }
-    } catch (error) {
-      console.error('Error uploading file:', error);
-      alert('Failed to upload file');
-    } finally {
-      setUploading(false);
-    }
-  };
-
-  const saveCertificate = async () => {
-    if (!formData.title || !formData.issuing_organization || !formData.issue_date || !formData.file_url) {
-      alert('Please fill in all required fields');
+    if (file.size > 10 * 1024 * 1024) {
+      setMessage({ type: 'error', text: 'Ukuran file maksimal 10 MB.' });
       return;
     }
 
-    setUploading(true);
+    const extension = file.name.split('.').pop()?.toLowerCase() ?? '';
+    if (!['pdf', 'jpg', 'jpeg', 'png'].includes(extension)) {
+      setMessage({ type: 'error', text: 'Format file harus PDF, JPG, atau PNG.' });
+      return;
+    }
+
+    setUploadingFile(true);
+    setMessage(null);
+    try {
+      const supabase = createClient();
+      const path = `certificates/${crypto.randomUUID()}.${extension}`;
+      const { error } = await supabase.storage.from('public').upload(path, file, {
+        contentType: file.type || undefined,
+      });
+      if (error) throw error;
+
+      const { data } = supabase.storage.from('public').getPublicUrl(path);
+      updateForm('file_url', data.publicUrl);
+      setMessage({ type: 'success', text: 'File sertifikat terunggah. Simpan formulir untuk menerbitkannya.' });
+    } catch (error) {
+      console.error('Gagal mengunggah sertifikat:', error);
+      setMessage({ type: 'error', text: errorText(error) });
+    } finally {
+      setUploadingFile(false);
+    }
+  };
+
+  const saveCertificate = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!form.title.trim() || !form.issuing_organization.trim()) {
+      setMessage({ type: 'error', text: 'Judul dan organisasi penerbit wajib diisi.' });
+      return;
+    }
+
+    setSaving(true);
+    setMessage(null);
+
+    const payload = {
+      title: form.title.trim(),
+      description: form.description.trim() || null,
+      issuing_organization: form.issuing_organization.trim(),
+      issue_date: form.issue_date || null,
+      expiry_date: form.expiry_date || null,
+      credential_id: form.credential_id.trim() || null,
+      credential_url: form.credential_url.trim() || null,
+      file_url: form.file_url.trim() || null,
+      thumbnail_url: null,
+      is_verified: form.is_verified,
+      category: form.category.trim() || null,
+      level: form.level.trim() || null,
+    };
 
     try {
       const supabase = createClient();
-      
-      const newCertificate = {
-        title: formData.title,
-        description: formData.description || null,
-        issuing_organization: formData.issuing_organization,
-        issue_date: formData.issue_date,
-        expiry_date: formData.expiry_date || null,
-        credential_id: formData.credential_id || null,
-        credential_url: formData.credential_url || null,
-        file_url: formData.file_url,
-        thumbnail_url: null,
-        is_verified: false,
-        order: certificates.length,
-      };
+      const result = editingId
+        ? await supabase.from('certificates').update(payload).eq('id', editingId)
+        : await supabase.from('certificates').insert({ ...payload, order: certificates.length });
 
-      const { data, error } = await supabase
-        .from('certificates')
-        .insert([newCertificate])
-        .select();
+      if (result.error) throw result.error;
+      setIsModalOpen(false);
+      setForm(emptyForm());
+      setMessage({ type: 'success', text: 'Sertifikat berhasil disimpan dan tampil di website.' });
+      await reloadCertificates();
+    } catch (error) {
+      console.error('Gagal menyimpan sertifikat:', error);
+      setMessage({ type: 'error', text: errorText(error) });
+    } finally {
+      setSaving(false);
+    }
+  };
 
+  const deleteCertificate = async (certificate: CertificateRecord) => {
+    try {
+      const supabase = createClient();
+      const { error } = await supabase.from('certificates').delete().eq('id', certificate.id);
       if (error) throw error;
 
-      setFormData({
-        title: 'Curriculum Vitae - Vickry Kamaluddin',
-        description: 'Professional CV with education, skills, and experience',
-        issuing_organization: 'Self',
-        issue_date: new Date().toISOString().split('T')[0],
-        expiry_date: '',
-        credential_id: '',
-        credential_url: '',
-        file_url: '/cv.pdf',
-      });
-
-      setIsModalOpen(false);
-      fetchCertificates();
-    } catch (error) {
-      console.error('Error saving certificate:', error);
-      alert('Failed to save certificate');
-    } finally {
-      setUploading(false);
-    }
-  };
-
-  const deleteCertificate = async (id: string) => {
-    const supabase = createClient();
-    const { error } = await supabase.from('certificates').delete().eq('id', id);
-
-    if (error) {
-      console.error('Error deleting certificate:', error);
-      alert('Failed to delete certificate');
-    } else {
-      setCertificates(prev => prev.filter(cert => cert.id !== id));
+      setCertificates((current) => current.filter((item) => item.id !== certificate.id));
       setDeleteConfirmId(null);
+      setMessage({ type: 'success', text: 'Sertifikat berhasil dihapus.' });
+    } catch (error) {
+      console.error('Gagal menghapus sertifikat:', error);
+      setMessage({ type: 'error', text: errorText(error) });
     }
   };
 
-  const filteredCertificates = certificates.filter(cert =>
-    cert.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    cert.issuing_organization.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const moveCertificate = async (certificateId: string, offset: number) => {
+    const index = certificates.findIndex((certificate) => certificate.id === certificateId);
+    const destination = index + offset;
+    if (destination < 0 || destination >= certificates.length) return;
 
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('en-US', {
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric',
-    });
+    const reordered = [...certificates];
+    [reordered[index], reordered[destination]] = [reordered[destination], reordered[index]];
+    const updated = reordered.map((certificate, order) => ({ ...certificate, order }));
+    setCertificates(updated);
+
+    try {
+      const supabase = createClient();
+      const results = await Promise.all(updated.map(({ id, order }) => (
+        supabase.from('certificates').update({ order }).eq('id', id)
+      )));
+      const failed = results.find((result) => result.error);
+      if (failed?.error) throw failed.error;
+    } catch (error) {
+      console.error('Gagal mengurutkan sertifikat:', error);
+      setMessage({ type: 'error', text: errorText(error) });
+      await reloadCertificates();
+    }
   };
+
+  const filteredCertificates = certificates.filter((certificate) => (
+    certificate.title.toLowerCase().includes(searchQuery.toLowerCase())
+    || certificate.issuing_organization.toLowerCase().includes(searchQuery.toLowerCase())
+  ));
+
+  const formFields: Array<{
+    key: Exclude<keyof CertificateForm, 'is_verified'>;
+    label: string;
+    type?: string;
+    required?: boolean;
+    multiline?: boolean;
+  }> = [
+    { key: 'title', label: 'Judul sertifikat', required: true },
+    { key: 'issuing_organization', label: 'Organisasi penerbit', required: true },
+    { key: 'issue_date', label: 'Tanggal terbit', type: 'date' },
+    { key: 'expiry_date', label: 'Tanggal kedaluwarsa', type: 'date' },
+    { key: 'category', label: 'Kategori (mis. networking, mobile, ai)' },
+    { key: 'level', label: 'Level' },
+    { key: 'credential_id', label: 'ID kredensial' },
+    { key: 'credential_url', label: 'URL kredensial', type: 'url' },
+    { key: 'description', label: 'Deskripsi', multiline: true },
+  ];
 
   return (
-    <div className="min-h-screen pt-24 px-6 max-w-7xl mx-auto">
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
-      >
-        <div className="flex justify-between items-center mb-8">
-          <div>
-            <h1 className="text-4xl font-bold mb-2 flex items-center gap-3">
-              <GraduationCap className="h-10 w-10 text-[#a78bfa]" />
-              Certificates
-            </h1>
-            <p className="text-[#b0b0b0]">Manage your professional certifications</p>
-          </div>
-          <Button
-            onClick={() => setIsModalOpen(true)}
-            className="bg-gradient-to-r from-[#a78bfa] to-[#3b82f6] hover:from-[#8b5cf6] hover:to-[#2563eb] flex items-center gap-2"
-          >
-            <Plus className="h-5 w-5" />
-            Add Certificate
+    <div className="space-y-8 pb-12">
+      <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+        <div>
+          <p className="text-sm font-semibold uppercase tracking-wide text-[#3b82f6]">Portfolio CMS</p>
+          <h1 className="mt-2 flex items-center gap-3 text-4xl font-bold">
+            <GraduationCap className="h-9 w-9" />
+            Sertifikat
+          </h1>
+          <p className="mt-2 text-[#64748b]">Tambah, edit, urutkan, dan hapus sertifikat yang tampil di website.</p>
+        </div>
+        <div className="flex gap-3">
+          <Link href="/admin" className="inline-flex h-10 items-center rounded-lg border border-[#3b82f6] px-4 font-medium text-[#3b82f6] hover:bg-[#3b82f6] hover:text-white">
+            Dashboard
+          </Link>
+          <Button type="button" onClick={openNewCertificate}>
+            <Plus className="mr-2 h-4 w-4" />
+            Tambah Sertifikat
           </Button>
         </div>
+      </header>
 
-        <Card className="glass-panel p-6 mb-6">
-          <div className="relative">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-[#b0b0b0]" />
-            <input
-              type="text"
-              placeholder="Search certificates..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full p-4 pl-12 rounded-lg glass-panel focus:ring-2 focus:ring-[#a78bfa] outline-none"
-            />
-          </div>
+      {message && (
+        <div
+          role="status"
+          className={`rounded-lg border p-4 text-sm ${
+            message.type === 'error'
+              ? 'border-red-300 bg-red-50 text-red-800'
+              : 'border-green-300 bg-green-50 text-green-800'
+          }`}
+        >
+          {message.text}
+        </div>
+      )}
+
+      <Card className="p-5">
+        <label className="relative block">
+          <Search className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-[#64748b]" />
+          <input
+            type="search"
+            placeholder="Cari sertifikat..."
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+            className="w-full rounded-lg border border-[#cbd5e1] p-3 pl-12 text-[#0f172a] focus:outline-none focus:ring-2 focus:ring-[#3b82f6]"
+          />
+        </label>
+      </Card>
+
+      {loading ? (
+        <div className="flex h-64 items-center justify-center">
+          <div className="h-10 w-10 animate-spin rounded-full border-t-2 border-[#3b82f6]" />
+        </div>
+      ) : filteredCertificates.length === 0 ? (
+        <Card className="py-16 text-center">
+          <FileText className="mx-auto mb-4 h-14 w-14 text-[#94a3b8]" />
+          <h2 className="text-2xl font-bold">Belum ada sertifikat</h2>
+          <p className="mt-2 text-[#64748b]">Tambah sertifikat pertama untuk ditampilkan pada website.</p>
+          <Button type="button" className="mt-6" onClick={openNewCertificate}>
+            <Plus className="mr-2 h-4 w-4" />
+            Tambah Sertifikat
+          </Button>
         </Card>
+      ) : (
+        <div className="grid gap-5 md:grid-cols-2">
+          {filteredCertificates.map((certificate) => {
+            const orderIndex = certificates.findIndex((item) => item.id === certificate.id);
+            return (
+            <Card key={certificate.id} className="space-y-4 p-5">
+              <div className="flex items-start justify-between gap-4">
+                <div className="flex items-start gap-3">
+                  <div className="rounded-lg bg-[#dbeafe] p-3 text-[#2563eb]">
+                    <FileText className="h-6 w-6" />
+                  </div>
+                  <div>
+                    <h2 className="text-lg font-bold">{certificate.title}</h2>
+                    <p className="text-sm text-[#3b82f6]">{certificate.issuing_organization}</p>
+                    <p className="mt-1 flex items-center gap-1 text-xs text-[#64748b]">
+                      <Calendar className="h-3.5 w-3.5" />
+                      {formatDate(certificate.issue_date)}
+                    </p>
+                  </div>
+                </div>
+                {certificate.is_verified && <CheckCircle className="h-5 w-5 text-green-600" aria-label="Terverifikasi" />}
+              </div>
 
-        {loading ? (
-          <div className="flex items-center justify-center h-64">
-            <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-[#a78bfa]"></div>
-          </div>
-        ) : filteredCertificates.length === 0 ? (
-          <div className="text-center py-20 glass-panel rounded-2xl">
-            <FileText className="h-20 w-20 text-[#b0b0b0] mx-auto mb-4 opacity-50" />
-            <h3 className="text-2xl font-bold mb-2">No certificates yet</h3>
-            <p className="text-[#b0b0b0] mb-6">Upload your first professional certificate to showcase your achievements</p>
-            <Button
-              onClick={() => setIsModalOpen(true)}
-              className="bg-gradient-to-r from-[#a78bfa] to-[#3b82f6] hover:from-[#8b5cf6] hover:to-[#2563eb]"
-            >
-              <Plus className="h-5 w-5 mr-2" />
-              Add Your First Certificate
-            </Button>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            <AnimatePresence>
-              {filteredCertificates.map((cert, index) => (
-                <motion.div
-                  key={cert.id}
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -20 }}
-                  transition={{ duration: 0.3, delay: index * 0.1 }}
-                >
-                  <Card className="glass-card p-6 group relative overflow-hidden">
-                    <div className="absolute top-0 right-0 p-4 opacity-0 group-hover:opacity-100 transition-opacity">
-                      {deleteConfirmId === cert.id ? (
-                        <div className="flex gap-2">
-                          <Button
-                            onClick={() => deleteCertificate(cert.id)}
-                            variant="destructive"
-                            size="sm"
-                            className="bg-red-500/20 text-red-400 hover:bg-red-500 hover:text-white"
-                          >
-                            Yes
-                          </Button>
-                          <Button
-                            onClick={() => setDeleteConfirmId(null)}
-                            variant="secondary"
-                            size="sm"
-                          >
-                            No
-                          </Button>
-                        </div>
-                      ) : (
-                        <button
-                          onClick={() => setDeleteConfirmId(cert.id)}
-                          className="p-2 rounded-lg hover:bg-red-500/20 text-[#b0b0b0] hover:text-red-400 transition-colors"
-                        >
-                          <Trash2 className="h-5 w-5" />
-                        </button>
-                      )}
-                    </div>
-                    
-                    <div className="flex items-start gap-4">
-                      <div className="h-16 w-16 rounded-xl bg-gradient-to-br from-[#a78bfa] to-[#3b82f6] flex items-center justify-center flex-shrink-0">
-                        <FileText className="h-8 w-8 text-white" />
-                      </div>
-                      <div className="flex-1">
-                        <div className="flex items-center gap-2 mb-2">
-                          <h3 className="text-xl font-bold line-clamp-1">{cert.title}</h3>
-                          {cert.is_verified && <CheckCircle className="h-5 w-5 text-green-400" />}
-                        </div>
-                        <p className="text-[#a78bfa] text-sm mb-3">{cert.issuing_organization}</p>
-                        <div className="space-y-2">
-                          {cert.description && (
-                            <p className="text-[#b0b0b0] text-sm line-clamp-2">{cert.description}</p>
-                          )}
-                          <div className="flex items-center gap-2 text-xs text-[#b0b0b0]">
-                            <Calendar className="h-4 w-4" />
-                            <span>Issued: {formatDate(cert.issue_date)}</span>
-                          </div>
-                          {cert.expiry_date && (
-                            <div className="flex items-center gap-2 text-xs text-[#b0b0b0]">
-                              <AlertCircle className="h-4 w-4" />
-                              <span>Expires: {formatDate(cert.expiry_date)}</span>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    </div>
+              {certificate.description && <p className="text-sm text-[#475569]">{certificate.description}</p>}
+              <div className="flex flex-wrap gap-2 text-xs">
+                {certificate.category && <span className="rounded-full bg-[#eff6ff] px-3 py-1 text-[#1d4ed8]">{certificate.category}</span>}
+                {certificate.level && <span className="rounded-full bg-[#ecfdf5] px-3 py-1 text-[#047857]">{certificate.level}</span>}
+                {certificate.file_url && <span className="rounded-full bg-[#f1f5f9] px-3 py-1 text-[#475569]">File terlampir</span>}
+              </div>
 
-                    <div className="mt-4 pt-4 border-t border-[#2a2a2a]">
-                      <a
-                        href={cert.credential_url || cert.file_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex items-center justify-center gap-2 w-full p-3 rounded-lg bg-[#1a1a24] hover:bg-[#2a2a34] transition-colors text-sm font-medium"
-                      >
-                        <Download className="h-4 w-4" />
-                        View Certificate
-                      </a>
-                    </div>
-                  </Card>
-                </motion.div>
-              ))}
-            </AnimatePresence>
-          </div>
-        )}
-      </motion.div>
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#e2e8f0] pt-4">
+                <div className="flex gap-2">
+                  <Button type="button" variant="outline" size="icon" aria-label="Pindah ke atas" disabled={orderIndex === 0} onClick={() => void moveCertificate(certificate.id, -1)}>
+                    <ArrowUp className="h-4 w-4" />
+                  </Button>
+                  <Button type="button" variant="outline" size="icon" aria-label="Pindah ke bawah" disabled={orderIndex === certificates.length - 1} onClick={() => void moveCertificate(certificate.id, 1)}>
+                    <ArrowDown className="h-4 w-4" />
+                  </Button>
+                  <Button type="button" variant="outline" onClick={() => openEditCertificate(certificate)}>
+                    <Pencil className="mr-2 h-4 w-4" />
+                    Edit
+                  </Button>
+                </div>
+                {deleteConfirmId === certificate.id ? (
+                  <div className="flex gap-2">
+                    <Button type="button" variant="destructive" onClick={() => void deleteCertificate(certificate)}>Hapus</Button>
+                    <Button type="button" variant="secondary" onClick={() => setDeleteConfirmId(null)}>Batal</Button>
+                  </div>
+                ) : (
+                  <Button type="button" variant="ghost" onClick={() => setDeleteConfirmId(certificate.id)}>
+                    <Trash2 className="mr-2 h-4 w-4" />
+                    Hapus
+                  </Button>
+                )}
+              </div>
+            </Card>
+            );
+          })}
+        </div>
+      )}
 
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
+        <div className="fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto p-4">
+          <button
+            type="button"
+            aria-label="Tutup formulir"
             onClick={() => setIsModalOpen(false)}
-            className="absolute inset-0 bg-black/50 backdrop-blur-sm"
+            className="fixed inset-0 bg-slate-950/60"
           />
-          <motion.div
-            initial={{ opacity: 0, scale: 0.9, y: 20 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.9, y: 20 }}
-            className="relative glass-panel p-8 max-w-2xl w-full max-h-[90vh] overflow-y-auto rounded-2xl"
-          >
-            <button
-              onClick={() => setIsModalOpen(false)}
-              className="absolute top-4 right-4 p-2 hover:bg-[#a78bfa]/10 rounded-lg transition-colors"
-            >
-              <X className="h-6 w-6 text-[#b0b0b0]" />
-            </button>
-
-            <h2 className="text-2xl font-bold mb-6 flex items-center gap-3">
-              <Plus className="h-6 w-6 text-[#a78bfa]" />
-              Add New Certificate
-            </h2>
-
-            <div className="space-y-6">
-              <div className="space-y-2">
-                <label className="block text-sm font-medium">Certificate Title *</label>
-                <input
-                  type="text"
-                  value={formData.title}
-                  onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                  className="w-full p-3 rounded-lg glass-panel focus:ring-2 focus:ring-[#a78bfa] outline-none"
-                  placeholder="e.g., AWS Certified Developer"
-                />
-              </div>
-
-              <div className="space-y-2">
-                <label className="block text-sm font-medium">Description</label>
-                <textarea
-                  value={formData.description}
-                  onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                  rows={3}
-                  className="w-full p-3 rounded-lg glass-panel focus:ring-2 focus:ring-[#a78bfa] outline-none"
-                  placeholder="Brief description of the certification"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <label className="block text-sm font-medium">Issuing Organization *</label>
-                  <input
-                    type="text"
-                    value={formData.issuing_organization}
-                    onChange={(e) => setFormData({ ...formData, issuing_organization: e.target.value })}
-                    className="w-full p-3 rounded-lg glass-panel focus:ring-2 focus:ring-[#a78bfa] outline-none"
-                    placeholder="e.g., AWS, Google, Coursera"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <label className="block text-sm font-medium">Issue Date *</label>
-                  <input
-                    type="date"
-                    value={formData.issue_date}
-                    onChange={(e) => setFormData({ ...formData, issue_date: e.target.value })}
-                    className="w-full p-3 rounded-lg glass-panel focus:ring-2 focus:ring-[#a78bfa] outline-none"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <label className="block text-sm font-medium">Expiry Date</label>
-                  <input
-                    type="date"
-                    value={formData.expiry_date}
-                    onChange={(e) => setFormData({ ...formData, expiry_date: e.target.value })}
-                    className="w-full p-3 rounded-lg glass-panel focus:ring-2 focus:ring-[#a78bfa] outline-none"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <label className="block text-sm font-medium">Credential ID</label>
-                  <input
-                    type="text"
-                    value={formData.credential_id}
-                    onChange={(e) => setFormData({ ...formData, credential_id: e.target.value })}
-                    className="w-full p-3 rounded-lg glass-panel focus:ring-2 focus:ring-[#a78bfa] outline-none"
-                    placeholder="e.g., ABC123XYZ"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <label className="block text-sm font-medium">Credential URL</label>
-                <input
-                  type="url"
-                  value={formData.credential_url}
-                  onChange={(e) => setFormData({ ...formData, credential_url: e.target.value })}
-                  className="w-full p-3 rounded-lg glass-panel focus:ring-2 focus:ring-[#a78bfa] outline-none"
-                  placeholder="https://..."
-                />
-              </div>
-
-              <div className="space-y-2">
-                <label className="block text-sm font-medium">Certificate File *</label>
-                <div 
-                  onClick={copyToClipboard}
-                  className={`border-2 border-dashed rounded-lg p-8 text-center transition-all cursor-pointer ${copied ? 'border-green-500 bg-green-500/10' : 'border-[#2a2a2a] hover:border-[#a78bfa] hover:bg-[#a78bfa]/5'}`}
-                >
-                  <Upload className="h-12 w-12 text-[#b0b0b0] mx-auto mb-4" />
-                  <p className="text-sm text-[#b0b0b0] mb-2">{copied ? 'Copied! Paste your file path here' : 'Drag & drop or click to upload'}</p>
-                  <p className="text-xs text-[#b0b0b0] mb-4">PDF, JPG, or PNG (max 10MB)</p>
-                  <label className="inline-block cursor-pointer">
-                    <input
-                      type="file"
-                      onChange={handleFileUpload}
-                      className="hidden"
-                      accept=".pdf,.jpg,.jpeg,.png"
-                    />
-                    <span className="px-6 py-2 bg-gradient-to-r from-[#a78bfa] to-[#3b82f6] hover:from-[#8b5cf6] hover:to-[#2563eb] rounded-lg transition-colors">
-                      Choose File
-                    </span>
-                  </label>
-                </div>
-                {copied && (
-                  <div className="flex items-center justify-center gap-2 text-green-400 text-sm mt-2">
-                    <Copy className="h-4 w-4" />
-                    <span>Path copied to clipboard</span>
-                  </div>
-                )}
-                {formData.file_url && (
-                  <div className="flex items-center gap-2 text-green-400 text-sm mt-2">
-                    <CheckCircle className="h-4 w-4" />
-                    File: {formData.file_url}
-                  </div>
-                )}
-              </div>
-
-              <Button
-                onClick={saveCertificate}
-                disabled={uploading || !formData.title || !formData.issuing_organization || !formData.issue_date || !formData.file_url}
-                className="w-full bg-gradient-to-r from-[#a78bfa] to-[#3b82f6] hover:from-[#8b5cf6] hover:to-[#2563eb] py-4 text-lg"
-              >
-                {uploading ? 'Saving...' : 'Add Certificate'}
+          <Card className="relative z-10 my-8 w-full max-w-3xl p-6 md:p-8">
+            <div className="mb-6 flex items-center justify-between gap-4">
+              <h2 className="text-2xl font-bold">{editingId ? 'Edit Sertifikat' : 'Tambah Sertifikat'}</h2>
+              <Button type="button" variant="ghost" size="icon" aria-label="Tutup" onClick={() => setIsModalOpen(false)}>
+                <X className="h-5 w-5" />
               </Button>
             </div>
-          </motion.div>
+
+            <form onSubmit={saveCertificate} className="space-y-5">
+              <div className="grid gap-4 md:grid-cols-2">
+                {formFields.map((field) => (
+                  <label key={field.key} className={`space-y-1 text-sm ${field.multiline ? 'md:col-span-2' : ''}`}>
+                    <span className="font-medium">{field.label}{field.required ? ' *' : ''}</span>
+                    {field.multiline ? (
+                      <textarea
+                        rows={3}
+                        value={form[field.key]}
+                        onChange={(event) => updateForm(field.key, event.target.value)}
+                        className="w-full rounded-lg border border-[#cbd5e1] p-3 text-[#0f172a] focus:outline-none focus:ring-2 focus:ring-[#3b82f6]"
+                      />
+                    ) : (
+                      <input
+                        type={field.type ?? 'text'}
+                        required={field.required}
+                        value={form[field.key]}
+                        onChange={(event) => updateForm(field.key, event.target.value)}
+                        className="w-full rounded-lg border border-[#cbd5e1] p-3 text-[#0f172a] focus:outline-none focus:ring-2 focus:ring-[#3b82f6]"
+                      />
+                    )}
+                  </label>
+                ))}
+              </div>
+
+              <label className="flex items-center gap-3 text-sm">
+                <input
+                  type="checkbox"
+                  checked={form.is_verified}
+                  onChange={(event) => updateForm('is_verified', event.target.checked)}
+                  className="h-4 w-4 accent-[#3b82f6]"
+                />
+                Tandai sebagai sertifikat terverifikasi
+              </label>
+
+              <div className="space-y-3 rounded-lg border border-dashed border-[#94a3b8] p-5">
+                <label className="flex items-center gap-2 font-medium">
+                  <Upload className="h-5 w-5 text-[#3b82f6]" />
+                  File sertifikat (opsional, PDF/JPG/PNG, maksimal 10 MB)
+                </label>
+                <input
+                  type="file"
+                  accept=".pdf,.jpg,.jpeg,.png"
+                  disabled={uploadingFile}
+                  onChange={uploadFile}
+                  className="block w-full text-sm file:mr-4 file:rounded-md file:border-0 file:bg-[#3b82f6] file:px-4 file:py-2 file:text-white"
+                />
+                {form.file_url && (
+                  <p className="flex items-center gap-2 break-all text-sm text-green-700">
+                    <CheckCircle className="h-4 w-4 flex-shrink-0" />
+                    File sudah diunggah
+                  </p>
+                )}
+                {!form.file_url && !form.credential_url && (
+                  <p className="flex items-center gap-2 text-xs text-[#64748b]">
+                    <AlertCircle className="h-4 w-4" />
+                    Anda dapat mengunggah file atau mengisi URL kredensial.
+                  </p>
+                )}
+              </div>
+
+              {message && (
+                <p role="status" className={`rounded-lg p-3 text-sm ${message.type === 'error' ? 'bg-red-50 text-red-800' : 'bg-green-50 text-green-800'}`}>
+                  {message.text}
+                </p>
+              )}
+
+              <div className="flex justify-end gap-3">
+                <Button type="button" variant="outline" onClick={() => setIsModalOpen(false)}>Batal</Button>
+                <Button type="submit" disabled={saving || uploadingFile}>
+                  {saving ? 'Menyimpan...' : editingId ? 'Simpan Perubahan' : 'Simpan Sertifikat'}
+                </Button>
+              </div>
+            </form>
+          </Card>
         </div>
       )}
     </div>

@@ -1,134 +1,95 @@
 'use client';
 
-import { motion } from 'framer-motion';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Mail, ArrowUpRight, Download, Briefcase, GraduationCap, Award, Code, Database, Layout, Smartphone, Cpu, CheckCircle, BookOpen, Zap } from 'lucide-react';
+import { Award, ArrowUpRight, Briefcase, CheckCircle, Code, Cpu, Database, Download, GraduationCap, Layout, Mail, Smartphone, Zap, type LucideIcon } from 'lucide-react';
 import { Card } from '@/components/ui/card';
-import { FadeIn, FadeInUp, SlideInLeft, SlideInRight, Float, ZoomIn } from '@/components/ui/motion';
-import { GitHubIcon, LinkedInIcon, TwitterIcon } from '@/components/social-icons';
+import { FadeIn, SlideInLeft, SlideInRight, Float, ZoomIn } from '@/components/ui/motion';
+import { GitHubIcon, LinkedInIcon } from '@/components/social-icons';
+import { createClient } from '@/lib/supabase/browser-client';
+import {
+  DEFAULT_CERTIFICATES,
+  DEFAULT_PORTFOLIO_CONTENT,
+  CertificateRecord,
+  isCertificateRecord,
+  isPortfolioContent,
+  PortfolioContent,
+} from '@/lib/portfolio-content';
 
-const profile = {
-  name: 'Vickry Kamaluddin',
-  title: 'Frontend Developer',
-  email: 'vickrykamaluddin2119@gmail.com',
-  portfolio: 'https://vickry-portfolio.vercel.app/',
-  github: 'https://github.com/Vickry19',
-  linkedin: 'https://www.linkedin.com/in/vickry-kamaluddin-283612261',
-  phone: '0895610484439',
-  whatsapp: '62895610484439',
-  summary: 'Mahasiswa Informatika di Universitas Nusa Mandiri dengan fokus pada pengembangan perangkat lunak dan teknologi web menggunakan HTML, CSS, JavaScript, PHP, Laravel, dan MySQL, serta pengembangan aplikasi mobile dengan Flutter.'
+const iconComponents: Record<string, LucideIcon> = {
+  award: Award,
+  code: Code,
+  cpu: Cpu,
+  database: Database,
+  graduation: GraduationCap,
+  layout: Layout,
+  smartphone: Smartphone,
+  zap: Zap,
 };
 
-const experience = [
-  {
-    role: 'Developer Intern',
-    company: 'PT Enamdua Teknologi',
-    period: 'September 2023 – Juni 2024',
-    description: 'Mengembangkan dan memelihara aplikasi web menggunakan teknologi modern sesuai kebutuhan proyek perusahaan. Berkolaborasi dengan tim developer dalam proses perancangan, pengembangan, pengujian, dan deployment aplikasi.',
-    tech: ['HTML', 'CSS', 'JavaScript', 'PHP', 'Laravel', 'MySQL', 'Git'],
-    icon: <Cpu className="h-6 w-6" />
-  },
-  {
-    role: 'Laravel Developer',
-    company: 'Website Resep Makanan',
-    period: '2026',
-    description: 'Merancang dan membangun website resep makanan menggunakan Laravel, MySQL, dan Tailwind CSS dengan fitur pencarian, kategori resep, dan manajemen konten (CRUD).',
-    tech: ['Laravel', 'MySQL', 'Tailwind CSS'],
-    icon: <Layout className="h-6 w-6" />
-  },
-  {
-    role: 'Flutter Developer',
-    company: 'Aplikasi Pemesanan Makanan',
-    period: 'Semester 3 | 2026',
-    description: 'Mengembangkan aplikasi mobile pemesanan makanan menggunakan Flutter dengan arsitektur widget yang terstruktur dan mengintegrasikan dengan database.',
-    tech: ['Flutter', 'Dart', 'Database'],
-    icon: <Smartphone className="h-6 w-6" />
-  }
-];
+const highlightIcons = [Code, Smartphone, Database, Zap, CheckCircle, Award];
 
-const education = [
-  {
-    degree: 'S1 Informatika',
-    school: 'Universitas Nusa Mandiri',
-    period: 'Ekspektasi Lulus 2028',
-    details: 'Fokus pada Software Engineering dan Web Development. Aktif dalam penelitian dan kompetisi teknologi. Mengikuti Program Kreativitas Mahasiswa (PKM).',
-    icon: <GraduationCap className="h-8 w-8" />
-  }
-];
+function renderIcon(name: string, className: string) {
+  const Icon = iconComponents[name] ?? Layout;
+  return <Icon className={className} />;
+}
 
-const achievements = [
-  {
-    title: 'Finalis IEEE YESIST12 2026',
-    organization: 'Youth Endeavours for Social Innovation Using Sustainable Technology',
-    project: 'NutriScan: AI-Powered Food Recognition',
-    date: '2026',
-    icon: <Award className="h-8 w-8" />
-  },
-  {
-    title: 'Finalis TSDN 2023',
-    organization: 'Turnamen Sains Data Nasional',
-    category: 'Kategori Pelajar - Tim Golden Gang',
-    date: '2023',
-    icon: <Database className="h-8 w-8" />
-  }
-];
-
-const certificates = [
-  { title: 'Sertifikat Kompetensi Jaringan', organization: 'BNSP', date: 'Mei 2024', level: 'Level II', category: 'networking' },
-  { title: 'Flutter Intermediate', organization: 'Dicoding Academy', date: 'Mei 2026', category: 'mobile' },
-  { title: 'Machine Learning Flutter', organization: 'Dicoding Academy', date: 'April 2026', category: 'mobile' },
-  { title: 'AI Multi-platform App', organization: 'IDCamp 2025', date: 'Mei 2026', level: 'Mahir/Expert', category: 'ai' },
-  { title: 'HCIA-Datacom', organization: 'Huawei ICT Academy', date: 'Juli 2026', category: 'networking' },
-  { title: 'Overview of AI', organization: 'Huawei ICT Academy', date: 'Oktober 2025', category: 'ai' },
-  { title: 'Full-Stack Web Development', organization: 'HIMSI UNIMANDIRI', date: '-', category: 'web' },
-  { title: 'Python Dasar', organization: 'Codepolitan', date: 'Januari 2023', category: 'programming' },
-  { title: 'Introduction to HTML', organization: 'Sololearn', date: 'Januari 2023', category: 'web' },
-  { title: 'Introduction to CSS', organization: 'Sololearn', date: 'Januari 2023', category: 'web' }
-];
-
-const projects = [
-  {
-    title: 'Website Resep Makanan',
-    description: 'Website lengkap dengan sistem manajemen resep menggunakan Laravel dan MySQL',
-    short: 'E-commerce resep makanan dengan dashboard admin',
-    tech: ['Laravel', 'MySQL', 'Tailwind CSS'],
-    icon: <Layout className="h-12 w-12" />
-  },
-  {
-    title: 'Aplikasi Pemesanan Makanan',
-    description: 'Aplikasi mobile Flutter untuk pemesanan makanan dengan alur lengkap',
-    short: 'Mobile food ordering app dengan Flutter',
-    tech: ['Flutter', 'Dart', 'Database'],
-    icon: <Smartphone className="h-12 w-12" />
-  },
-  {
-    title: 'Portfolio Website',
-    description: 'Website portofolio responsif dengan dashboard admin untuk mengelola konten',
-    short: 'Personal portfolio dengan dynamic content management',
-    tech: ['Next.js', 'Tailwind CSS', 'Supabase'],
-    icon: <Layout className="h-12 w-12" />
-  }
-];
-
-const skills = [
-  {
-    category: 'Programming',
-    items: ['PHP', 'JavaScript', 'Dart', 'Laravel', 'Flutter', 'HTML5', 'CSS3'],
-    icon: <Code className="h-6 w-6" />
-  },
-  {
-    category: 'Database & Tools',
-    items: ['MySQL', 'XAMPP', 'Git & GitHub', 'VS Code', 'Postman', 'Figma'],
-    icon: <Database className="h-6 w-6" />
-  },
-  {
-    category: 'Soft Skills',
-    items: ['Problem Solving', 'Team Collaboration', 'Critical Thinking', 'Communication', 'Time Management'],
-    icon: <Zap className="h-6 w-6" />
-  }
-];
+function formatCertificateDate(date: string | null) {
+  if (!date) return '-';
+  return new Date(`${date}T12:00:00`).toLocaleDateString('id-ID', {
+    month: 'long',
+    year: 'numeric',
+  });
+}
 
 export default function Home() {
+  const [content, setContent] = useState<PortfolioContent>(DEFAULT_PORTFOLIO_CONTENT);
+  const [certificates, setCertificates] = useState<CertificateRecord[]>(DEFAULT_CERTIFICATES);
+
+  useEffect(() => {
+    let active = true;
+
+    const loadPortfolio = async () => {
+      if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+        console.error('Supabase public environment variables are missing; showing default portfolio content.');
+        return;
+      }
+
+      try {
+        const supabase = createClient();
+        const [contentResult, certificatesResult] = await Promise.all([
+          supabase.from('portfolio_content').select('content').eq('id', 'main').maybeSingle(),
+          supabase.from('certificates').select('*').order('order', { ascending: true }),
+        ]);
+
+        if (contentResult.error) {
+          console.error('Could not load portfolio content:', contentResult.error);
+        } else if (contentResult.data && isPortfolioContent(contentResult.data.content) && active) {
+          setContent(contentResult.data.content);
+        } else if (contentResult.data) {
+          console.error('Portfolio content from Supabase has an invalid shape.');
+        }
+
+        if (certificatesResult.error) {
+          console.error('Could not load certificates:', certificatesResult.error);
+        } else if (certificatesResult.data?.every(isCertificateRecord) && active) {
+          setCertificates(certificatesResult.data);
+        } else if (certificatesResult.data) {
+          console.error('Certificate data from Supabase has an invalid shape.');
+        }
+      } catch (error) {
+        console.error('Could not connect to Supabase; showing default portfolio content:', error);
+      }
+    };
+
+    void loadPortfolio();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const { profile, experience, education, achievements, projects, skills } = content;
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-[#f0f9ff] via-[#e0f2fe] to-[#f0f9ff] text-[#0f172a]">
       <nav className="fixed top-0 left-0 right-0 z-50 glass-panel px-6 py-4 backdrop-blur-md shadow-sm">
@@ -152,12 +113,12 @@ export default function Home() {
             <div className="flex-1 space-y-6">
               <FadeIn delay={0.1}>
                 <div className="inline-block px-4 py-2 rounded-full bg-blue-100 text-[#3b82f6] text-sm font-medium mb-4">
-                  Frontend Developer
+                  {profile.title}
                 </div>
               </FadeIn>
               <FadeIn delay={0.2}>
                 <h1 className="text-5xl md:text-7xl font-bold leading-tight">
-                  Hi, I'm <span className="bg-gradient-to-r from-[#3b82f6] to-[#06b6d4] bg-clip-text text-transparent">Vickry</span>
+                  Hi, I'm <span className="bg-gradient-to-r from-[#3b82f6] to-[#06b6d4] bg-clip-text text-transparent">{profile.name.split(' ')[0]}</span>
                 </h1>
               </FadeIn>
               <FadeIn delay={0.3}>
@@ -169,8 +130,10 @@ export default function Home() {
               <FadeIn delay={0.5}>
                 <div className="flex gap-4 flex-wrap">
                   <a
-                    href="/cv.pdf"
-                    download="Vickry-Kamaluddin-CV.pdf"
+                    href={profile.cvUrl}
+                    download={profile.cvUrl.startsWith('/') ? `${profile.name.replace(/\s+/g, '-')}-CV.pdf` : undefined}
+                    target={profile.cvUrl.startsWith('http') ? '_blank' : undefined}
+                    rel={profile.cvUrl.startsWith('http') ? 'noopener noreferrer' : undefined}
                     className="inline-flex h-11 items-center justify-center rounded-lg px-8 text-lg font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3b82f6] focus-visible:ring-offset-2 bg-gradient-to-r from-[#3b82f6] to-[#06b6d4] shadow-lg shadow-blue-200 hover:from-[#2563eb] hover:to-[#0891b2]"
                   >
                     <Download className="mr-2 h-5 w-5" /> Download CV
@@ -231,33 +194,28 @@ export default function Home() {
             <SlideInLeft delay={0.2}>
               <Card className="glass-panel p-8 shadow-md">
                 <h3 className="text-2xl font-bold mb-4 text-[#3b82f6]">Who Am I?</h3>
-                <p className="text-[#475569] mb-6 leading-relaxed">
-                  Mahasiswa Informatika di Universitas Nusa Mandiri dengan fokus pada pengembangan perangkat lunak dan teknologi web. Berpengalaman membangun proyek web dan mobile end-to-end, mulai dari front-end, back-end, hingga integrasi database.
-                </p>
-                <p className="text-[#475569] leading-relaxed">
-                  Aktif dalam kompetisi teknologi tingkat nasional dan internasional (IEEE YESIST12, TSDN), serta terus mengembangkan kompetensi melalui pelatihan bersertifikat di bidang web development, jaringan komputer, dan kecerdasan buatan.
-                </p>
+                {profile.aboutParagraphs.map((paragraph, index) => (
+                  <p key={index} className={`text-[#475569] leading-relaxed ${index < profile.aboutParagraphs.length - 1 ? 'mb-6' : ''}`}>
+                    {paragraph}
+                  </p>
+                ))}
               </Card>
             </SlideInLeft>
             <SlideInRight delay={0.3}>
               <div className="space-y-4">
-                {[
-                  { icon: <Code className="h-5 w-5" />, label: 'Full-Stack Development' },
-                  { icon: <Smartphone className="h-5 w-5" />, label: 'Mobile App Development' },
-                  { icon: <Database className="h-5 w-5" />, label: 'Database Design' },
-                  { icon: <Zap className="h-5 w-5" />, label: 'Problem Solving' },
-                  { icon: <CheckCircle className="h-5 w-5" />, label: 'Team Collaboration' },
-                  { icon: <Award className="h-5 w-5" />, label: 'Technical Certification' }
-                ].map((item, i) => (
+                {profile.highlights.map((label, i) => {
+                  const HighlightIcon = highlightIcons[i % highlightIcons.length];
+                  return (
                   <FadeIn key={i} delay={i * 0.1}>
                     <Card className="glass-card p-4 flex items-center gap-4 hover:bg-blue-50 transition-colors">
                       <div className="h-10 w-10 rounded-lg bg-[#3b82f6]/20 text-[#3b82f6] flex items-center justify-center">
-                        {item.icon}
+                        <HighlightIcon className="h-5 w-5" />
                       </div>
-                      <span className="text-lg font-medium">{item.label}</span>
+                      <span className="text-lg font-medium">{label}</span>
                     </Card>
                   </FadeIn>
-                ))}
+                  );
+                })}
               </div>
             </SlideInRight>
           </div>
@@ -311,7 +269,7 @@ export default function Home() {
                 <Card className="glass-card p-8 hover:shadow-xl transition-shadow">
                   <div className="flex items-start gap-4">
                     <div className="h-16 w-16 rounded-xl bg-gradient-to-br from-[#3b82f6] to-[#06b6d4] flex items-center justify-center flex-shrink-0 shadow-lg">
-                      {edu.icon}
+                      {renderIcon(edu.icon, 'h-8 w-8')}
                     </div>
                     <div>
                       <h3 className="text-2xl font-bold mb-2 text-[#0f172a]">{edu.degree}</h3>
@@ -343,7 +301,7 @@ export default function Home() {
                 <Card className="glass-card p-8 hover:shadow-xl transition-shadow">
                   <div className="flex items-start gap-4">
                     <div className="h-16 w-16 rounded-xl bg-gradient-to-br from-[#10b981] to-[#06b6d4] flex items-center justify-center flex-shrink-0 shadow-lg">
-                      {item.icon}
+                      {renderIcon(item.icon, 'h-8 w-8')}
                     </div>
                     <div>
                       <h3 className="text-xl font-bold mb-2 text-[#0f172a]">{item.title}</h3>
@@ -367,7 +325,7 @@ export default function Home() {
           </FadeIn>
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
             {certificates.map((cert, i) => (
-              <FadeIn key={i} delay={i * 0.05}>
+              <FadeIn key={cert.id} delay={i * 0.05}>
                 <Card className="glass-card p-6 hover:shadow-lg transition-all hover:-translate-y-1">
                   <div className="flex items-start justify-between mb-4">
                     <div className={`p-3 rounded-lg ${
@@ -383,11 +341,24 @@ export default function Home() {
                       {cert.category === 'web' && <Layout className="h-6 w-6" />}
                       {cert.category === 'programming' && <Code className="h-6 w-6" />}
                     </div>
-                    {cert.level && <span className="text-xs font-bold text-[#10b981] bg-[#e0f2fe] px-2 py-1 rounded">{cert.level}</span>}
+                    <div className="flex items-center gap-2">
+                      {cert.is_verified && <CheckCircle className="h-4 w-4 text-green-600" aria-label="Terverifikasi" />}
+                      {cert.level && <span className="text-xs font-bold text-[#10b981] bg-[#e0f2fe] px-2 py-1 rounded">{cert.level}</span>}
+                    </div>
                   </div>
                   <h3 className="text-lg font-bold mb-2 text-[#0f172a]">{cert.title}</h3>
-                  <p className="text-[#3b82f6] text-sm mb-2">{cert.organization}</p>
-                  <p className="text-[#475569] text-sm">{cert.date}</p>
+                  <p className="text-[#3b82f6] text-sm mb-2">{cert.issuing_organization}</p>
+                  <p className="text-[#475569] text-sm">{formatCertificateDate(cert.issue_date)}</p>
+                  {(cert.credential_url || cert.file_url) && (
+                    <a
+                      href={cert.credential_url || cert.file_url || undefined}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-3 inline-block text-sm font-medium text-[#3b82f6] hover:underline"
+                    >
+                      Lihat sertifikat
+                    </a>
+                  )}
                 </Card>
               </FadeIn>
             ))}
@@ -405,7 +376,7 @@ export default function Home() {
               <FadeIn key={i} delay={i * 0.1}>
                 <Card className="glass-card overflow-hidden hover:shadow-xl transition-all hover:-translate-y-2">
                   <div className="h-48 overflow-hidden bg-gradient-to-br from-[#f0f9ff] to-[#e0f2fe] flex items-center justify-center group-hover:scale-110 transition-transform duration-300">
-                    <div className="text-[#3b82f6]">{project.icon}</div>
+                    <div className="text-[#3b82f6]">{renderIcon(project.icon, 'h-12 w-12')}</div>
                   </div>
                   <div className="p-6">
                     <div className="flex gap-2 mb-3 flex-wrap">
@@ -417,13 +388,18 @@ export default function Home() {
                     </div>
                     <h3 className="text-xl font-bold mb-2 text-[#0f172a]">{project.title}</h3>
                     <p className="text-[#475569] mb-4">{project.short}</p>
+                    {project.description && <p className="mb-4 text-sm text-[#64748b]">{project.description}</p>}
                     <div className="flex gap-4">
-                      <a href="#" className="flex items-center gap-2 text-[#475569] hover:text-[#3b82f6] transition-colors">
-                        <GitHubIcon className="h-4 w-4" /> Code
-                      </a>
-                      <a href="#" className="flex items-center gap-2 text-[#475569] hover:text-[#3b82f6] transition-colors">
-                        <ArrowUpRight className="h-4 w-4" /> Live Demo
-                      </a>
+                      {project.githubUrl && (
+                        <a href={project.githubUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-[#475569] hover:text-[#3b82f6] transition-colors">
+                          <GitHubIcon className="h-4 w-4" /> Code
+                        </a>
+                      )}
+                      {project.liveUrl && (
+                        <a href={project.liveUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-[#475569] hover:text-[#3b82f6] transition-colors">
+                          <ArrowUpRight className="h-4 w-4" /> Live Demo
+                        </a>
+                      )}
                     </div>
                   </div>
                 </Card>
@@ -444,7 +420,7 @@ export default function Home() {
                 <Card className="glass-panel p-6 hover:shadow-lg transition-shadow">
                   <div className="flex items-center gap-3 mb-6">
                     <div className="h-10 w-10 rounded-lg bg-[#3b82f6]/20 text-[#3b82f6] flex items-center justify-center">
-                      {skill.icon}
+                      {renderIcon(skill.icon, 'h-6 w-6')}
                     </div>
                     <h3 className="text-2xl font-bold text-[#0f172a]">{skill.category}</h3>
                   </div>
@@ -533,7 +509,7 @@ export default function Home() {
 
       <footer className="py-8 px-6 border-t border-[#cbd5e1] bg-white">
         <div className="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center">
-          <p className="text-[#475569]">© 2024 Vickry Kamaluddin. All rights reserved.</p>
+          <p className="text-[#475569]">© 2024 {profile.name}. All rights reserved.</p>
           <div className="flex gap-4 mt-4 md:mt-0">
             <a href="#" className="text-[#475569] hover:text-[#3b82f6] transition-colors">Privacy</a>
             <a href="#" className="text-[#475569] hover:text-[#3b82f6] transition-colors">Terms</a>

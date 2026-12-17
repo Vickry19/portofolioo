@@ -2,15 +2,18 @@
 
 import { useState, useEffect } from 'react';
 import { createClient } from '@/lib/supabase/browser-client';
-import { useRouter } from 'next/navigation';
-import { GraduationCap, FileText, LayoutDashboard, LogOut, Menu, X } from 'lucide-react';
+import { ADMIN_EMAIL } from '@/lib/admin-access';
+import type { User } from '@supabase/supabase-js';
+import { usePathname, useRouter } from 'next/navigation';
+import { GraduationCap, LayoutDashboard, LogOut, Menu, X } from 'lucide-react';
 import Link from 'next/link';
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<any>(null);
+  const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const router = useRouter();
+  const pathname = usePathname();
 
   useEffect(() => {
     const supabase = createClient();
@@ -33,11 +36,19 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     };
   }, []);
 
+  useEffect(() => {
+    if (!loading && !user && pathname !== '/admin/login') router.replace('/admin/login');
+  }, [loading, pathname, router, user]);
+
   const handleSignOut = async () => {
     const supabase = createClient();
     await supabase.auth.signOut();
     router.push('/');
   };
+
+  if (pathname === '/admin/login') {
+    return children;
+  }
 
   if (loading) {
     return (
@@ -48,8 +59,26 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   }
 
   if (!user) {
-    router.push('/admin/login');
     return null;
+  }
+
+  if (user.email?.toLowerCase() !== ADMIN_EMAIL.toLowerCase()) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#f0f9ff] px-6 text-[#0f172a]">
+        <div className="max-w-md rounded-xl border border-red-200 bg-white p-8 text-center shadow-lg">
+          <h1 className="text-2xl font-bold">Akses admin dibatasi</h1>
+          <p className="mt-3 text-[#475569]">
+            Akun {ADMIN_EMAIL} yang memiliki izin untuk mengelola konten portofolio.
+          </p>
+          <button
+            onClick={handleSignOut}
+            className="mt-6 rounded-lg bg-[#3b82f6] px-5 py-3 font-medium text-white hover:bg-[#2563eb]"
+          >
+            Keluar dari akun ini
+          </button>
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -85,14 +114,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               >
                 <GraduationCap className="h-5 w-5" />
                 Certificates
-              </Link>
-              <Link 
-                href="#" 
-                className="flex items-center gap-2 px-4 py-2 rounded-lg hover:bg-[#3b82f6]/10 text-[#3b82f6] transition-colors"
-                onClick={() => setIsMobileMenuOpen(false)}
-              >
-                <FileText className="h-5 w-5" />
-                Projects
               </Link>
             </div>
             <div className="md:border-l md:pl-4 md:border-[#cbd5e1] flex items-center gap-4 mt-2 md:mt-0">

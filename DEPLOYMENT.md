@@ -58,3 +58,14 @@ SUPABASE_SERVICE_KEY=your-service-key
 Setelah deploy, Anda bisa akses:
 - Website: https://vickry-portfolio.vercel.app (atau nama serupa)
 - Admin: https://vickry-portfolio.vercel.app/admin/login
+
+## Setup Admin CMS
+
+Sebelum menggunakan dashboard:
+
+1. Buka Supabase Dashboard → SQL Editor, lalu jalankan isi file `supabase/migrations/20261217000000_portfolio_content.sql`.
+2. Pastikan akun Supabase Auth dengan email `vickrykamaluddin2119@gmail.com` sudah tersedia. Hanya akun ini yang diizinkan mengubah konten.
+3. Login melalui `https://vickry-portfolio.vercel.app/admin/login`.
+4. Kelola profil, pengalaman, pendidikan, pencapaian, skills, proyek, dan CV di `/admin`; kelola sertifikat di `/admin/certificates`.
+
+Perubahan yang disimpan langsung tampil di website. Migration mengisi data awal dari homepage saat ini dan tidak menimpa konten yang sudah tersimpan.
