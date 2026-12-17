@@ -11,7 +11,7 @@ const profile = {
   name: 'Vickry Kamaluddin',
   title: 'Frontend Developer',
   email: 'vickrykamaluddin2119@gmail.com',
-  portfolio: 'my-portofolio.kesug.com',
+  portfolio: 'https://vickry-portfolio.vercel.app/',
   github: 'https://github.com/Vickry19',
   linkedin: 'https://www.linkedin.com/in/vickry-kamaluddin-283612261',
   phone: '0895610484439',
@@ -510,7 +510,9 @@ export default function Home() {
                     </div>
                     <div>
                       <p className="text-sm text-[#475569]">Portfolio</p>
-                      <p className="font-medium text-[#3b82f6]">{profile.portfolio}</p>
+                      <a href={profile.portfolio} target="_blank" rel="noopener noreferrer" className="font-medium text-[#3b82f6] hover:underline">
+                        {profile.portfolio}
+                      </a>
                     </div>
                   </div>
                   <div className="flex items-center gap-4 p-4 bg-[#e0f2fe] rounded-lg">
