@@ -415,96 +415,106 @@ export default function CertificatesPage() {
       )}
 
       {isModalOpen && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto p-4">
+        <div className="fixed inset-0 z-[60] overflow-y-auto bg-slate-950/60 p-4">
           <button
             type="button"
             aria-label="Tutup formulir"
             onClick={() => setIsModalOpen(false)}
-            className="fixed inset-0 bg-slate-950/60"
+            className="fixed inset-0"
           />
-          <Card className="relative z-10 my-8 w-full max-w-3xl p-6 md:p-8">
-            <div className="mb-6 flex items-center justify-between gap-4">
-              <h2 className="text-2xl font-bold">{editingId ? 'Edit Sertifikat' : 'Tambah Sertifikat'}</h2>
-              <Button type="button" variant="ghost" size="icon" aria-label="Tutup" onClick={() => setIsModalOpen(false)}>
-                <X className="h-5 w-5" />
-              </Button>
-            </div>
-
-            <form onSubmit={saveCertificate} className="space-y-5">
-              <div className="grid gap-4 md:grid-cols-2">
-                {formFields.map((field) => (
-                  <label key={field.key} className={`space-y-1 text-sm ${field.multiline ? 'md:col-span-2' : ''}`}>
-                    <span className="font-medium">{field.label}{field.required ? ' *' : ''}</span>
-                    {field.multiline ? (
-                      <textarea
-                        rows={3}
-                        value={form[field.key]}
-                        onChange={(event) => updateForm(field.key, event.target.value)}
-                        className="w-full rounded-lg border border-[#cbd5e1] p-3 text-[#0f172a] focus:outline-none focus:ring-2 focus:ring-[#3b82f6]"
-                      />
-                    ) : (
-                      <input
-                        type={field.type ?? 'text'}
-                        required={field.required}
-                        value={form[field.key]}
-                        onChange={(event) => updateForm(field.key, event.target.value)}
-                        className="w-full rounded-lg border border-[#cbd5e1] p-3 text-[#0f172a] focus:outline-none focus:ring-2 focus:ring-[#3b82f6]"
-                      />
-                    )}
-                  </label>
-                ))}
-              </div>
-
-              <label className="flex items-center gap-3 text-sm">
-                <input
-                  type="checkbox"
-                  checked={form.is_verified}
-                  onChange={(event) => updateForm('is_verified', event.target.checked)}
-                  className="h-4 w-4 accent-[#3b82f6]"
-                />
-                Tandai sebagai sertifikat terverifikasi
-              </label>
-
-              <div className="space-y-3 rounded-lg border border-dashed border-[#94a3b8] p-5">
-                <label className="flex items-center gap-2 font-medium">
-                  <Upload className="h-5 w-5 text-[#3b82f6]" />
-                  File sertifikat (opsional, PDF/JPG/PNG, maksimal 10 MB)
-                </label>
-                <input
-                  type="file"
-                  accept=".pdf,.jpg,.jpeg,.png"
-                  disabled={uploadingFile}
-                  onChange={uploadFile}
-                  className="block w-full text-sm file:mr-4 file:rounded-md file:border-0 file:bg-[#3b82f6] file:px-4 file:py-2 file:text-white"
-                />
-                {form.file_url && (
-                  <p className="flex items-center gap-2 break-all text-sm text-green-700">
-                    <CheckCircle className="h-4 w-4 flex-shrink-0" />
-                    File sudah diunggah
-                  </p>
-                )}
-                {!form.file_url && !form.credential_url && (
-                  <p className="flex items-center gap-2 text-xs text-[#64748b]">
-                    <AlertCircle className="h-4 w-4" />
-                    Anda dapat mengunggah file atau mengisi URL kredensial.
-                  </p>
-                )}
-              </div>
-
-              {message && (
-                <p role="status" className={`rounded-lg p-3 text-sm ${message.type === 'error' ? 'bg-red-50 text-red-800' : 'bg-green-50 text-green-800'}`}>
-                  {message.text}
-                </p>
-              )}
-
-              <div className="flex justify-end gap-3">
-                <Button type="button" variant="outline" onClick={() => setIsModalOpen(false)}>Batal</Button>
-                <Button type="submit" disabled={saving || uploadingFile}>
-                  {saving ? 'Menyimpan...' : editingId ? 'Simpan Perubahan' : 'Simpan Sertifikat'}
+          <div className="relative z-10 flex min-h-full items-center justify-center py-4">
+            <Card
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="certificate-dialog-title"
+              className="my-auto max-h-[calc(100vh-2rem)] w-full max-w-3xl overflow-y-auto p-6 text-slate-900 shadow-2xl md:p-8"
+              style={{ backgroundColor: '#ffffff' }}
+            >
+              <div className="mb-6 flex items-center justify-between gap-4">
+                <h2 id="certificate-dialog-title" className="text-2xl font-bold">
+                  {editingId ? 'Edit Sertifikat' : 'Tambah Sertifikat'}
+                </h2>
+                <Button type="button" variant="ghost" size="icon" aria-label="Tutup" onClick={() => setIsModalOpen(false)}>
+                  <X className="h-5 w-5" />
                 </Button>
               </div>
-            </form>
-          </Card>
+
+              <form onSubmit={saveCertificate} className="space-y-5">
+                <div className="grid gap-4 md:grid-cols-2">
+                  {formFields.map((field) => (
+                    <label key={field.key} className={`space-y-1 text-sm ${field.multiline ? 'md:col-span-2' : ''}`}>
+                      <span className="font-medium">{field.label}{field.required ? ' *' : ''}</span>
+                      {field.multiline ? (
+                        <textarea
+                          rows={3}
+                          value={form[field.key]}
+                          onChange={(event) => updateForm(field.key, event.target.value)}
+                          className="w-full rounded-lg border border-[#cbd5e1] p-3 text-[#0f172a] focus:outline-none focus:ring-2 focus:ring-[#3b82f6]"
+                        />
+                      ) : (
+                        <input
+                          type={field.type ?? 'text'}
+                          required={field.required}
+                          value={form[field.key]}
+                          onChange={(event) => updateForm(field.key, event.target.value)}
+                          className="w-full rounded-lg border border-[#cbd5e1] p-3 text-[#0f172a] focus:outline-none focus:ring-2 focus:ring-[#3b82f6]"
+                        />
+                      )}
+                    </label>
+                  ))}
+                </div>
+
+                <label className="flex items-center gap-3 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={form.is_verified}
+                    onChange={(event) => updateForm('is_verified', event.target.checked)}
+                    className="h-4 w-4 accent-[#3b82f6]"
+                  />
+                  Tandai sebagai sertifikat terverifikasi
+                </label>
+
+                <div className="space-y-3 rounded-lg border border-dashed border-[#94a3b8] p-5">
+                  <label className="flex items-center gap-2 font-medium">
+                    <Upload className="h-5 w-5 text-[#3b82f6]" />
+                    File sertifikat (opsional, PDF/JPG/PNG, maksimal 10 MB)
+                  </label>
+                  <input
+                    type="file"
+                    accept=".pdf,.jpg,.jpeg,.png"
+                    disabled={uploadingFile}
+                    onChange={uploadFile}
+                    className="block w-full text-sm file:mr-4 file:rounded-md file:border-0 file:bg-[#3b82f6] file:px-4 file:py-2 file:text-white"
+                  />
+                  {form.file_url && (
+                    <p className="flex items-center gap-2 break-all text-sm text-green-700">
+                      <CheckCircle className="h-4 w-4 flex-shrink-0" />
+                      File sudah diunggah
+                    </p>
+                  )}
+                  {!form.file_url && !form.credential_url && (
+                    <p className="flex items-center gap-2 text-xs text-[#64748b]">
+                      <AlertCircle className="h-4 w-4" />
+                      Anda dapat mengunggah file atau mengisi URL kredensial.
+                    </p>
+                  )}
+                </div>
+
+                {message && (
+                  <p role="status" className={`rounded-lg p-3 text-sm ${message.type === 'error' ? 'bg-red-50 text-red-800' : 'bg-green-50 text-green-800'}`}>
+                    {message.text}
+                  </p>
+                )}
+
+                <div className="flex justify-end gap-3">
+                  <Button type="button" variant="outline" onClick={() => setIsModalOpen(false)}>Batal</Button>
+                  <Button type="submit" disabled={saving || uploadingFile}>
+                    {saving ? 'Menyimpan...' : editingId ? 'Simpan Perubahan' : 'Simpan Sertifikat'}
+                  </Button>
+                </div>
+              </form>
+            </Card>
+          </div>
         </div>
       )}
     </div>
